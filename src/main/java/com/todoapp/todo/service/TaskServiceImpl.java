@@ -14,7 +14,8 @@ import com.todoapp.todo.utility.TaskMapper;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -34,8 +35,9 @@ import java.util.*;
 public class TaskServiceImpl implements TaskService{
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
-
-
+    private static final String dueDate = "dueData";
+    private final TaskMapper taskMapper;
+    @CacheEvict(value = {"tasks"}, allEntries = true)
     @Transactional
     public TaskResponse createTask(TaskRequest taskRequest) {
         log.info("Creating task for user: {}",taskRequest.getUserUuid());
@@ -51,7 +53,7 @@ public class TaskServiceImpl implements TaskService{
                 .status(taskRequest.getStatus())
                 .build();
         log.debug("Persisted task entity: {}",task);
-        return TaskMapper.toDto(taskRepository.save(task));
+        return taskMapper.toDto(taskRepository.save(task));
     }
 
     /**
@@ -65,6 +67,10 @@ public class TaskServiceImpl implements TaskService{
      * @param pageable
      * @return
      */
+    @Cacheable(
+            value = "tasks",
+            key = "T(java.util.Objects).hash(#completed, #title, #fromDate, #toDate, #priority, #status, #pageable)"
+    )
     @Transactional(readOnly = true)
     public Page<TaskResponse> getAll(Boolean completed, String title, LocalDate fromDate, LocalDate toDate, TaskPriority priority, TaskStatus status, Pageable pageable) {
         log.debug("Find all tasks by Completed: {} Title: {} fromDate: {} toDate: {} priority: {} status: {}",completed,title,fromDate,toDate,priority,status);
@@ -90,17 +96,17 @@ public class TaskServiceImpl implements TaskService{
             }
 
             if(fromDate != null && toDate != null){
-                predicates.add(cb.between(root.get("dueDate"),fromDate,toDate));
+                predicates.add(cb.between(root.get(dueDate),fromDate,toDate));
             }
             else if(fromDate != null){
-                predicates.add(cb.greaterThanOrEqualTo(root.get("dueDate"),fromDate));
+                predicates.add(cb.greaterThanOrEqualTo(root.get(dueDate),fromDate));
             }
             else if(toDate != null){
-                predicates.add(cb.lessThanOrEqualTo(root.get("dueDate"),toDate));
+                predicates.add(cb.lessThanOrEqualTo(root.get(dueDate),toDate));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));
-        },pageable).map(TaskMapper::toDto);
+        },pageable).map(taskMapper::toDto);
     }
 
     /**
@@ -108,6 +114,7 @@ public class TaskServiceImpl implements TaskService{
      * @param uuid
      * @return
      */
+    @CacheEvict(value = {"tasks", "taskByUuid"}, key = "#uuid")
     @Transactional(readOnly = true)
     public TaskResponse markAsCompleted(UUID uuid) {
         log.info("Mark task as completed {}",uuid);
@@ -118,13 +125,14 @@ public class TaskServiceImpl implements TaskService{
         Task task = optionalTask.get();
         task.setCompleted(true);
         log.debug("Persisting task: {}",task);
-        return TaskMapper.toDto(taskRepository.save(task));
+        return taskMapper.toDto(taskRepository.save(task));
     }
 
     /**
      * Soft delete
      * @param uuid
      */
+    @CacheEvict(value = {"tasks", "taskByUuid"}, key = "#uuid")
     @Transactional
     public void delete(UUID uuid) {
         log.info("Soft deletion: ",uuid);
@@ -146,7 +154,7 @@ public class TaskServiceImpl implements TaskService{
             throw new TaskNotFoundException(id);
         }
         Task task = optionalTask.get();
-        return TaskMapper.toDto(task);
+        return taskMapper.toDto(task);
     }
 
     /**
@@ -154,6 +162,7 @@ public class TaskServiceImpl implements TaskService{
      * @param uuid
      * @return
      */
+    @Cacheable(value = "taskByUuid", key = "#uuid")
     @Transactional(readOnly = true)
     public TaskResponse getByUuid(UUID uuid){
         Optional<Task> optionalTask = taskRepository.findByUuid(uuid);
@@ -161,7 +170,7 @@ public class TaskServiceImpl implements TaskService{
             throw new TaskNotFoundException(uuid);
         }
         Task task = optionalTask.get();
-        return TaskMapper.toDto(task);
+        return taskMapper.toDto(task);
     }
 
     /**
@@ -170,6 +179,7 @@ public class TaskServiceImpl implements TaskService{
      * @param uuid
      * @return
      */
+    @CacheEvict(value = {"tasks", "taskByUuid"}, key = "#uuid")
     @Transactional
     public TaskResponse update(TaskRequest taskRequest, UUID uuid) {
         log.info("Update a task: {}",uuid);
@@ -183,7 +193,7 @@ public class TaskServiceImpl implements TaskService{
         task.setDueDate(taskRequest.getDueDate());
         task.setStatus(taskRequest.getStatus());
         task.setPriority(taskRequest.getPriority());
-        return TaskMapper.toDto(taskRepository.save(task));
+        return taskMapper.toDto(taskRepository.save(task));
     }
 
     /**
@@ -192,6 +202,8 @@ public class TaskServiceImpl implements TaskService{
      * @param request
      * @return
      */
+    @CacheEvict(value = {"tasks", "taskByUuid"}, key = "#taskUuid")
+    @Transactional
     public TaskResponse assign(UUID taskUuid, AssignTaskRequestDTO request) {
         log.info("Assign task to a user: {} {}",taskUuid,request.getUserUuid());
         User user = userRepository.findByUuid(request.getUserUuid()).orElseThrow(() -> new RuntimeException("User not found"));
@@ -202,6 +214,6 @@ public class TaskServiceImpl implements TaskService{
             throw new RuntimeException("Task already assigned to a user");
         }
         task.setUser(user);
-        return TaskMapper.toDto(taskRepository.save(task));
+        return taskMapper.toDto(taskRepository.save(task));
     }
 }

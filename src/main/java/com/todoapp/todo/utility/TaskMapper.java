@@ -2,20 +2,12 @@ package com.todoapp.todo.utility;
 
 import com.todoapp.todo.dto.TaskResponse;
 import com.todoapp.todo.entity.Task;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-@Component
-public class TaskMapper {
-    public static TaskResponse toDto(Task task){
-        return TaskResponse.builder()
-                .uuid(task.getUuid())
-                .title(task.getTitle())
-                .completed(task.isCompleted())
-                .dueDate(task.getDueDate())
-                .description(task.getDescription())
-                .userUuid(task.getUser() != null && task.getUser().getUuid() != null ? task.getUser().getUuid() : null)
-                .priority(task.getPriority())
-                .status(task.getStatus())
-                .build();
-    }
+@Mapper(componentModel = "spring")
+public interface TaskMapper {
+
+    @Mapping(source = "user.uuid", target = "userUuid")
+    TaskResponse toDto(Task task);
 }

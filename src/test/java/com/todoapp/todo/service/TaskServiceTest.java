@@ -54,6 +54,8 @@ public class TaskServiceTest {
         task.setDescription(taskRequest.getDescription());
         task.setTitle(taskRequest.getTitle());
         task.setDueDate(taskRequest.getDueDate());
+        task.setPriority(taskRequest.getPriority());
+        task.setStatus(taskRequest.getStatus());
         task.setDeleted(false);
         UUID userUuid = UUID.randomUUID();
         task.setUuid(userUuid);
