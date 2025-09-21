@@ -5,12 +5,13 @@ import com.todoapp.todo.enums.TaskStatus;
 import lombok.Builder;
 import lombok.Data;
 
+import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.UUID;
 
 @Data
 @Builder
-public class TaskResponse {
+public class TaskResponse implements Serializable {
     private UUID uuid;
     private String title;
     private String description;

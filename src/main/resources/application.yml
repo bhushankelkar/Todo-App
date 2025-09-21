@@ -1,18 +1,13 @@
+server:
+  port: 8080
+
 spring:
-  mail:
-    host: smtp.mailtrap.io
-    port: 587
-    username: 4e2306ee2609c7
-    password: eeea8deb094b68
-  datasource:
-    url: jdbc:postgresql://localhost:5432/todo_db
-    username: postgres
-    password: root
-    driver-class-name: org.postgresql.Driver
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev} # default = dev
+
+jwt:
+  secret: ${JWT_SECRET:dev-secret}
+
+partner:
+  service:
+    base-url: ${PARTNER_SERVICE_BASE_URL:http://localhost:8081}
